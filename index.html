@@ -192,6 +192,8 @@ footer{border-top:3px double var(--gold);margin:20px 16px 0;font-weight:600}
     </div>
   </div>
   <div class="ft">
+    <div style="display:flex;gap:8px;margin-bottom:6px"><input id="dc" placeholder="كود الخصم" autocapitalize="characters" autocomplete="off" style="flex:1;min-width:0;padding:8px 12px;border-radius:12px;border:1.5px dashed var(--gold);background:transparent;color:inherit;font:inherit"><button type="button" id="da" style="border:0;border-radius:12px;padding:8px 18px;background:var(--pri);color:#fff;font:inherit;font-weight:700">تطبيق</button></div>
+    <div id="dm" role="status" style="font-size:13px"></div>
     <div id="fl" style="display:flex;justify-content:space-between;font-weight:600;padding:2px 0 6px;font-size:15px"></div>
     <div class="tot"><span>الإجمالي</span><span id="tt"></span></div>
     <button class="send" id="sd">إرسال الطلب عبر واتساب</button>
@@ -270,6 +272,16 @@ function render(){
   bar();
 }
 var FEE=15,FREE_OVER=250;
+// أكواد الخصم: pct = نسبة %  |  amt = مبلغ ثابت بالجنيه  |  min = أقل طلب
+var CODES={
+  "FRESCA10":{pct:10,min:150},
+  "WELCOME20":{amt:20,min:200}
+};
+var code="";
+// الخصم مش بيتحسب على قسم العروض
+function base(){var t=0;for(var k in cart)if(k.indexOf("0_")!==0)t+=ids[k].p*cart[k];return t}
+function disc(){var c=CODES[code],b=base();if(!c||b<c.min)return 0;return Math.min(b,c.pct?Math.round(b*c.pct/100):c.amt)}
+function discMsg(){if(!code)return"";var c=CODES[code];if(!c)return"❌ الكود غير صحيح";if(base()<c.min)return"الكود يشتغل على طلب "+n2(c.min)+" ج أو أكتر (من غير العروض)";return"✅ تم تطبيق الخصم"}
 function fee(){return(type==="توصيل"&&tot()[0]>0&&tot()[0]<FREE_OVER)?FEE:0}
 function tot(){var t=0,c=0;for(var k in cart){t+=ids[k].p*cart[k];c+=cart[k]}return[t,c]}
 function bar(){var r=tot();$("cb").style.display=r[1]?"block":"none";$("cbn").textContent="🛒 عرض السلة ("+n2(r[1])+")";$("cbt").textContent=n2(r[0])+" ج"}
@@ -278,7 +290,8 @@ function cartUI(){
   $("cl").innerHTML=h||'<div class="empty">السلة فارغة</div>';var sub=tot()[0],f=fee(),fl=$("fl");
   if(type==="توصيل"&&sub>0){fl.style.display="flex";fl.innerHTML=f?'<span>🛵 رسوم التوصيل</span><span>'+n2(f)+' ج</span>':'<span>🛵 توصيل مجاني 🎉</span><span>٠ ج</span>';
    if(f)fl.innerHTML+=''}else fl.style.display="none";
-  $("tt").textContent=n2(sub+f)+" ج";
+  var d=disc();$("dm").textContent=discMsg();
+  $("tt").textContent=(d?"بعد خصم "+n2(d)+" ج: ":"")+n2(sub-d+f)+" ج";
 }
 function chg(k,d){cart[k]=(cart[k]||0)+d;if(cart[k]<=0)delete cart[k];render();cartUI();if(!tot()[1])openC(false)}
 function openC(o){$("sh").classList.toggle("open",o);$("ov").classList.toggle("open",o);if(o)cartUI()}
@@ -290,7 +303,8 @@ document.addEventListener("click",function(e){
 });
 $("q").addEventListener("input",render);
 $("cbb").onclick=function(){openC(true)};$("cx").onclick=$("ov").onclick=function(){openC(false)};
-$("cc").onclick=function(){cart={};render();openC(false)};
+$("da").onclick=function(){code=$("dc").value.trim().toUpperCase();cartUI()};
+$("cc").onclick=function(){cart={};code="";$("dc").value="";render();openC(false)};
 $("t1").onclick=function(){type="توصيل";$("t1").classList.add("on");$("t2").classList.remove("on");$("ad").style.display="block";cartUI()};
 $("t2").onclick=function(){type="استلام";$("t2").classList.add("on");$("t1").classList.remove("on");$("ad").style.display="none";cartUI()};
 $("th").onclick=function(){var d=document.documentElement,dk=d.dataset.theme?d.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.dataset.theme=dk?"light":"dark"};
@@ -307,7 +321,7 @@ $("sd").onclick=function(){
   if(type==="توصيل"&&!ad){alert("من فضلك اكتب العنوان");return}
   var m="*طلب جديد - فريسكا*\n\n";
   for(var k in cart)m+="• "+ids[k].n+" × "+cart[k]+" = "+ids[k].p*cart[k]+" ج\n";
-  m+="\nمجموع الأصناف: "+tot()[0]+" ج";if(type==="توصيل")m+="\nرسوم التوصيل: "+(fee()?fee()+" ج":"مجاني");m+="\n*الإجمالي: "+(tot()[0]+fee())+" ج*\n\nنوع الطلب: "+type+"\nالاسم: "+nm+"\nالهاتف: "+ph+"\nطريقة الدفع: "+pay;
+  m+="\nمجموع الأصناف: "+tot()[0]+" ج";if(type==="توصيل")m+="\nرسوم التوصيل: "+(fee()?fee()+" ج":"مجاني");if(disc())m+="\nكود الخصم: "+code+" (- "+disc()+" ج)";m+="\n*الإجمالي: "+(tot()[0]-disc()+fee())+" ج*\n\nنوع الطلب: "+type+"\nالاسم: "+nm+"\nالهاتف: "+ph+"\nطريقة الدفع: "+pay;
   if(type==="توصيل")m+="\nالعنوان: "+ad;
   if(pay==="اتصالات كاش")m+="\n(هبعت صورة التحويل على اتصالات كاش)";
   if($("nt").value.trim())m+="\nملاحظات: "+$("nt").value.trim();
